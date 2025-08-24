@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Panic Button Simulation (Real-Time)</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; margin: 40px; }
+    button { padding: 12px 25px; font-size: 18px; background: red; color: white;
+             border: none; border-radius: 8px; cursor: pointer; }
+    #status { margin-top: 20px; font-size: 16px; color: #333; }
+    #sms { margin-top: 20px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <h2>🚨 Panic Button Simulation (Real-Time)</h2>
+  <p>Press the button to continuously scan for nearby police stations and simulate SMS alerts.</p>
+  <button onclick="startTracking()">PRESS PANIC BUTTON</button>
+
+  <div id="status">Waiting...</div>
+  <div id="sms"></div>
+
+  <script>
+    let watchId = null;
+
+    function startTracking() {
+      if (!navigator.geolocation) {
+        document.getElementById("status").innerText = "❌ Geolocation is not supported by your browser.";
+        return;
+      }
+
+      document.getElementById("status").innerText = "📡 Tracking your location in real-time...";
+
+      // Continuously watch location
+      watchId = navigator.geolocation.watchPosition(success, error, { enableHighAccuracy: true, maximumAge: 5000 });
+    }
+
+    function success(position) {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+
+      document.getElementById("status").innerText = `✅ Location detected: ${lat.toFixed(5)}, ${lon.toFixed(5)}. Scanning for police...`;
+
+      // Query Overpass API for nearby police stations (within 2km)
+      const query = `[out:json];
+        node["amenity"="police"](around:2000,${lat},${lon});
+        out;`;
+
+      fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        body: query
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.elements.length > 0) {
+          const police = data.elements[0]; // pick the first police station
+          const policeName = police.tags.name || "Unnamed Police Station";
+          const policeLat = police.lat, policeLon = police.lon;
+
+          document.getElementById("sms").innerText = 
+            `📩 SMS SENT: "Emergency! User at (${lat.toFixed(5)}, ${lon.toFixed(5)}) requesting help. Nearest police: ${policeName} at (${policeLat.toFixed(5)}, ${policeLon.toFixed(5)})."`;
+        } else {
+          document.getElementById("sms").innerText = "⚠️ No police station found within 2 km.";
+        }
+      })
+      .catch(err => {
+        document.getElementById("sms").innerText = "❌ Error contacting Overpass API.";
+        console.error(err);
+      });
+    }
+
+    function error() {
+      document.getElementById("status").innerText = "❌ Unable to retrieve your location.";
+    }
+  </script>
+</body>
+</html>
